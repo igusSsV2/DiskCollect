@@ -8,7 +8,26 @@ import {
   insertDiscRequestSchema,
   insertMessageSchema,
   toggleUserDiscSchema,
+  reviewDiscRequestSchema,
+  updateUserRoleSchema,
 } from "@shared/schema";
+
+// Admin middleware
+const isAdmin = async (req: any, res: any, next: any) => {
+  try {
+    const userId = req.user.claims.sub;
+    const user = await storage.getUser(userId);
+    
+    if (!user || user.role !== "admin") {
+      return res.status(403).json({ message: "Access denied. Admin privileges required." });
+    }
+    
+    next();
+  } catch (error) {
+    console.error("Error checking admin status:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -182,8 +201,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin Routes
+  // Get all users (admin only)
+  app.get("/api/admin/users", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching all users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Update user role and status (admin only)
+  app.put("/api/admin/users/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const data = updateUserRoleSchema.parse(req.body);
+      const user = await storage.updateUserRole(req.params.id, data);
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating user role:", error);
+      res.status(500).json({ message: "Failed to update user role" });
+    }
+  });
+
+  // Get all disc requests (admin only)
+  app.get("/api/admin/disc-requests", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const requests = await storage.getAllDiscRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching all disc requests:", error);
+      res.status(500).json({ message: "Failed to fetch disc requests" });
+    }
+  });
+
+  // Review disc request (admin only)
+  app.put("/api/admin/disc-requests/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const reviewerId = req.user.claims.sub;
+      const data = reviewDiscRequestSchema.parse(req.body);
+      
+      const request = await storage.reviewDiscRequest(
+        req.params.id,
+        reviewerId,
+        data.status,
+        data.adminNotes
+      );
+
+      // If approved, create the disc in master catalog
+      if (data.status === "approved") {
+        const originalRequest = await storage.getAllDiscRequests();
+        const requestData = originalRequest.find(r => r.id === req.params.id);
+        
+        if (requestData) {
+          await storage.createDisc({
+            title: requestData.title,
+            year: requestData.year || new Date().getFullYear(),
+            description: requestData.description,
+            isApproved: true,
+            requestedBy: requestData.requestedBy,
+            approvedBy: reviewerId,
+          });
+        }
+      }
+
+      res.json(request);
+    } catch (error) {
+      console.error("Error reviewing disc request:", error);
+      res.status(500).json({ message: "Failed to review disc request" });
+    }
+  });
+
+  // Delete disc request (admin only)
+  app.delete("/api/admin/disc-requests/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      await storage.deleteDiscRequest(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting disc request:", error);
+      res.status(500).json({ message: "Failed to delete disc request" });
+    }
+  });
+
+  // Get all discs including unapproved (admin only)
+  app.get("/api/admin/discs", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const discs = await storage.getAllDiscs();
+      res.json(discs);
+    } catch (error) {
+      console.error("Error fetching all discs:", error);
+      res.status(500).json({ message: "Failed to fetch discs" });
+    }
+  });
+
+  // Delete disc from master catalog (admin only)
+  app.delete("/api/admin/discs/:id", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      await storage.deleteDisc(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting disc:", error);
+      res.status(500).json({ message: "Failed to delete disc" });
+    }
+  });
+
   // Initialize master disc data
-  app.post("/api/admin/initialize-discs", isAuthenticated, async (req: any, res) => {
+  app.post("/api/admin/initialize-discs", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       

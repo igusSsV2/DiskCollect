@@ -14,6 +14,7 @@ import Collection from "@/pages/collection";
 import Gallery from "@/pages/gallery";
 import Community from "@/pages/community";
 import Profile from "@/pages/profile";
+import AdminDashboard from "@/pages/admin";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -34,6 +35,7 @@ function Router() {
           <Route path="/galeria" component={Gallery} />
           <Route path="/comunidad" component={Community} />
           <Route path="/perfil" component={Profile} />
+          <Route path="/admin" component={AdminDashboard} />
         </>
       )}
       {/* Fallback to 404 */}

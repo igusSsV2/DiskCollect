@@ -14,6 +14,8 @@ import {
   type Message,
   type InsertMessage,
   type ToggleUserDisc,
+  type ReviewDiscRequest,
+  type UpdateUserRole,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, like, count } from "drizzle-orm";
@@ -59,6 +61,14 @@ export interface IStorage {
       lastMessage: Message;
     }[]
   >;
+
+  // Admin operations
+  getAllUsers(): Promise<User[]>;
+  updateUserRole(userId: string, data: UpdateUserRole): Promise<User>;
+  getAllDiscRequests(): Promise<(DiscRequest & { requester: User })[]>;
+  getAllDiscs(): Promise<Disc[]>;
+  deleteDiscRequest(id: string): Promise<void>;
+  deleteDisc(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -307,6 +317,55 @@ export class DatabaseStorage implements IStorage {
     }
 
     return Array.from(conversationMap.values());
+  }
+
+  // Admin operations
+  async getAllUsers(): Promise<User[]> {
+    return await db
+      .select()
+      .from(users)
+      .orderBy(desc(users.createdAt));
+  }
+
+  async updateUserRole(userId: string, data: UpdateUserRole): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async getAllDiscRequests(): Promise<(DiscRequest & { requester: User })[]> {
+    return await db
+      .select()
+      .from(discRequests)
+      .leftJoin(users, eq(discRequests.requestedBy, users.id))
+      .orderBy(desc(discRequests.createdAt))
+      .then((rows) =>
+        rows.map((row) => ({
+          ...row.disc_requests,
+          requester: row.users!,
+        }))
+      );
+  }
+
+  async getAllDiscs(): Promise<Disc[]> {
+    return await db
+      .select()
+      .from(discs)
+      .orderBy(desc(discs.createdAt));
+  }
+
+  async deleteDiscRequest(id: string): Promise<void> {
+    await db.delete(discRequests).where(eq(discRequests.id, id));
+  }
+
+  async deleteDisc(id: string): Promise<void> {
+    // First delete any user associations
+    await db.delete(userDiscs).where(eq(userDiscs.discId, id));
+    // Then delete the disc
+    await db.delete(discs).where(eq(discs.id, id));
   }
 }
 

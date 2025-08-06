@@ -35,6 +35,8 @@ export const users = pgTable("users", {
   country: varchar("country"),
   favoriteAlbum: varchar("favorite_album"),
   bio: text("bio"),
+  role: varchar("role").default("user"), // user, admin
+  isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -188,6 +190,16 @@ export const toggleUserDiscSchema = z.object({
   wishlist: z.boolean().optional(),
 });
 
+export const reviewDiscRequestSchema = z.object({
+  status: z.enum(["approved", "rejected"]),
+  adminNotes: z.string().optional(),
+});
+
+export const updateUserRoleSchema = z.object({
+  role: z.enum(["user", "admin"]),
+  isActive: z.boolean(),
+});
+
 // Types
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -199,3 +211,5 @@ export type InsertDiscRequest = z.infer<typeof insertDiscRequestSchema>;
 export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type ToggleUserDisc = z.infer<typeof toggleUserDiscSchema>;
+export type ReviewDiscRequest = z.infer<typeof reviewDiscRequestSchema>;
+export type UpdateUserRole = z.infer<typeof updateUserRoleSchema>;

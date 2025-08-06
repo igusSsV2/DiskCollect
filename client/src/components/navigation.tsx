@@ -21,6 +21,7 @@ export function Navigation() {
         { href: "/galeria", label: "Galería" },
         { href: "/comunidad", label: "Comunidad" },
         { href: "/perfil", label: "Perfil" },
+        ...((user as any)?.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
       ]
     : [
         { href: "/", label: "Inicio" },
@@ -79,15 +80,15 @@ export function Navigation() {
             {/* Auth Buttons */}
             {isAuthenticated ? (
               <div className="flex items-center space-x-3">
-                {user?.profileImageUrl ? (
+                {(user as any)?.profileImageUrl ? (
                   <img
-                    src={user.profileImageUrl}
-                    alt={user.firstName || "Usuario"}
+                    src={(user as any).profileImageUrl}
+                    alt={(user as any).firstName || "Usuario"}
                     className="w-8 h-8 rounded-full object-cover border-2 border-gold-400"
                   />
                 ) : (
                   <div className="w-8 h-8 bg-burgundy-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-                    {user?.firstName?.[0] || "U"}
+                    {(user as any)?.firstName?.[0] || "U"}
                   </div>
                 )}
                 <a
